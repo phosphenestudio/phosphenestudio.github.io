@@ -55,14 +55,14 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
 .fit{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max(100cqw,calc(100cqh*var(--ar)));aspect-ratio:var(--ar);overflow:hidden}
 .fit img{position:absolute;top:0;left:0;width:100%;height:100%;max-width:none}
 .fit.b img,.fit.a img{width:200%}.fit.a img{left:-100%}
-.tile .cov{transition:transform .9s var(--ease)}
+.tile .fit{transition:scale .9s var(--ease)}
 .tile .lab{position:absolute;inset:auto 0 0;z-index:3;padding:70px 20px 18px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;background:linear-gradient(#05070d00,#05070dd9 58%,#05070df5)}
 .tile .lab b{display:block;color:#fff;font-weight:600;font-size:20px;line-height:1.15;letter-spacing:-.015em}
 .tile.big .lab b{font-size:30px}
 .me .btn{flex:none}
 .tile .lab span{color:#c6cddd;font-size:14px}
 .tile .go{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#ffffff1f;flex:none;transition:background .2s,color .2s}
-@media(hover:hover){a.tile:hover .cov{transform:scale(1.035)}a.tile:hover .go{background:var(--orange);color:#1c0800}}
+@media(hover:hover){a.tile:hover .fit{scale:1.05}a.tile:hover .go{background:var(--orange);color:#1c0800}}
 .me{display:flex;flex-direction:column;justify-content:space-between;padding:28px;background:linear-gradient(160deg,#12204a,#0d1220 55%,#23140f)}
 .me .ph{position:absolute;inset:0 0 auto;aspect-ratio:1;background:url(me.webp) center/cover;-webkit-mask-image:linear-gradient(#000 48%,transparent 97%);mask-image:linear-gradient(#000 48%,transparent 97%)}
 .me>div:not(.ph){position:relative;z-index:1}
@@ -115,6 +115,11 @@ a.sweep:hover{animation-play-state:paused}
 .half{position:absolute;inset:0;overflow:hidden}
 .half img{position:absolute;top:0;left:0;width:200%;height:100%;max-width:none}
 .half.top img{left:-100%}
+/* приближение под курсором: растёт картинка внутри рамки, шов «до/после» остаётся на месте */
+.card .one,.card .half img{transition:scale .8s var(--ease)}
+.card .half img{transform-origin:25% 50%}.card .half.top img{transform-origin:75% 50%}
+@media(hover:hover){.card:hover .one,.card:hover .half img{scale:1.06}}
+.card:focus-visible .one,.card:focus-visible .half img{scale:1.06}
 .tag{position:absolute;bottom:12px;z-index:3;font-size:13px;font-weight:540;line-height:26px;padding:0 10px;border-radius:9px;background:#05070db8;pointer-events:none}
 .tag.b{left:12px;color:#8fd3ff}.tag.a{right:12px;color:#ffbd85}
 .next{display:flex;align-items:center;justify-content:space-between;margin:46px 0 14px;padding:28px;border-radius:28px;background:linear-gradient(100deg,#12275f,#10141f 50%,#3a1c0d);box-shadow:inset 0 0 0 1px #ffffff14,inset 0 1.5px 0 #ffffff24}
