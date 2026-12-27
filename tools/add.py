@@ -55,9 +55,9 @@ def main():
             if a.mode in'vV':A,B=A.transpose(1,0,2),B.transpose(1,0,2)
             A,B=A.copy(),B.copy()
             if a.mode.isupper():A,B=B,A
-        A,B=align(A,B);k=min(1,2048/max(B.shape[:2]));z=(round(B.shape[1]*k),round(B.shape[0]*k));im=np.hstack([np.array(Image.fromarray(q).resize(z,Image.LANCZOS)) for q in(A,B)]);typ='pair'
+        A,B=align(A,B);k=min(1,3000/max(B.shape[:2]));z=(round(B.shape[1]*k),round(B.shape[0]*k));im=np.hstack([np.array(Image.fromarray(q).resize(z,Image.LANCZOS)) for q in(A,B)]);typ='pair'
     I=Image.fromarray(im);n=2 if typ=='pair' else 1
-    if n==1:I.thumbnail((2560,2560),Image.LANCZOS)
+    if n==1:I.thumbnail((3600,3600),Image.LANCZOS)
     w,h=I.width//n,I.height;I.save(f'full/{id}.webp',quality=94,method=5);r=min(1,700/h,900/w)
     (I.resize((round(w*r)*n,round(h*r)),Image.LANCZOS) if r<1 else I).save(f'thumb/{id}.webp',quality=82,method=5)
     it=dict(id=id,cat=a.cat,type=typ,w=w,h=h)

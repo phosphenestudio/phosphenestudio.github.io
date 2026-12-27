@@ -111,6 +111,7 @@ a.sweep:hover{animation-play-state:paused}
 .grid::after{content:"";flex:100000 0 0}
 .card{position:relative;display:block;padding:0;overflow:hidden;border-radius:20px;background:var(--tile);flex:calc(var(--ar)*100) 1 calc(var(--ar)*var(--row));max-width:min(100%,calc(var(--ar)*var(--row)*1.75));aspect-ratio:var(--ar)}
 .card::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff14;z-index:3;pointer-events:none}
+.card.wait{opacity:0}
 .one{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .half{position:absolute;inset:0;overflow:hidden}
 .half img{position:absolute;top:0;left:0;width:200%;height:100%;max-width:none}
@@ -147,10 +148,18 @@ footer div{display:flex;gap:10px;color:var(--ink)}
 .bar p span{color:var(--ink2);margin-left:10px;font-variant-numeric:tabular-nums}
 .sq{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#ffffff14;transition:background .18s;flex:none}
 .sq:hover{background:#ffffff2b}
-#stage{display:grid;place-items:center;padding:0 16px;overflow:hidden}
+#stage{display:grid;place-items:center;padding:0 16px;overflow:hidden;touch-action:none}
 #shot{position:relative;overflow:hidden;border-radius:20px;background:var(--tile);user-select:none;-webkit-user-select:none;touch-action:none}
 #shot.cmp{cursor:ew-resize}
-#shot img{-webkit-user-drag:none;pointer-events:none}
+#shot img{-webkit-user-drag:none;pointer-events:none;position:absolute;left:0;top:0;width:var(--iw);height:var(--ih);max-width:none;object-fit:fill;transform:translate(var(--ix),var(--iy))}
+#shot .half img{width:calc(var(--iw)*2)}#shot .half.top img{left:0;transform:translate(calc(var(--ix) - var(--iw)),var(--iy))}
+#shot.big,#shot.big.cmp{cursor:grab}#shot.big.pan{cursor:grabbing}#shot.big .knob{cursor:ew-resize}
+#shot .seam{transition:box-shadow .25s}#shot.big .seam{box-shadow:0 0 0 .5px #0006}
+.zoom{display:flex;align-items:center;border-radius:24px;background:#ffffff14}
+.zoom[hidden]{display:none}
+.zoom button{height:48px;min-width:48px;display:grid;place-items:center;border-radius:24px;transition:background .18s}
+.zoom button:hover{background:#ffffff1f}
+#zv{min-width:70px;font-size:15px;font-variant-numeric:tabular-nums}
 .knob{position:absolute;top:50%;left:var(--p);width:52px;height:52px;margin:-26px;border-radius:50%;z-index:3;display:grid;place-items:center;background:#0a0e1ab3;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px #ffffff59,-8px 0 26px -4px #2f7bffb3,8px 0 26px -4px #ff7a2fb3;cursor:ew-resize}
 .knob svg{width:28px;height:28px;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .ctl{display:flex;align-items:center;justify-content:center;gap:16px}
@@ -162,7 +171,7 @@ footer div{display:flex;gap:10px;color:var(--ink)}
 <dialog id="box" aria-label="Просмотр работы">
 <div class="bar"><p><b id="bt" style="font-weight:560"></b><span id="bn"></span></p><button class="sq" id="bx" aria-label="Закрыть"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <div id="stage"><div id="shot"></div></div>
-<div class="ctl"><button class="sq" id="bp" aria-label="Предыдущая работа"><svg class="ico" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></svg></button><p id="bh"></p><button class="sq" id="bf" aria-label="Следующая работа"><svg class="ico" viewBox="0 0 24 24"><path d="m9.5 5 7 7-7 7"/></svg></button></div>
+<div class="ctl"><button class="sq" id="bp" aria-label="Предыдущая работа"><svg class="ico" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></svg></button><div class="zoom" id="bz"><button id="zo" aria-label="Отдалить"><svg class="ico" viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><button id="zv" title="100 %: пиксель в пиксель"></button><button id="zi" aria-label="Приблизить"><svg class="ico" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button></div><p id="bh" hidden></p><button class="sq" id="bf" aria-label="Следующая работа"><svg class="ico" viewBox="0 0 24 24"><path d="m9.5 5 7 7-7 7"/></svg></button></div>
 </dialog>
 
 <script>
@@ -202,7 +211,21 @@ function show(c){
  $('grid').innerHTML=list.map((w,i)=>`<button class="card ${w.type=='pair'?'cmp':''}" style="--ar:${(w.w/w.h).toFixed(4)}" data-i="${i}" aria-label="Открыть работу ${i+1}">${media(w,'thumb')}</button>`).join('');
  const n=CATS[(CATS.indexOf(c)+1)%CATS.length];
  $('next').href='#'+n.s;$('next').innerHTML=`<span>Следующий раздел<b style="color:var(--ink)">${n.n}</b></span><svg class="ico" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>`;
+ pop();
  const a=$('chips').querySelector('[aria-current]');$('chips').scrollLeft=a.offsetLeft-$('chips').clientWidth/2+a.clientWidth/2;
+}
+// карточки выпрыгивают волной; те, что ниже экрана, ждут прокрутки
+let seen=null,turn=0;
+function pop(){
+ seen?.disconnect();turn=0;if(calm||!('IntersectionObserver'in window))return;
+ const cards=[...$('grid').children];cards.forEach(c=>c.classList.add('wait'));
+ seen=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting)continue;const c=e.target,o=seen;o.unobserve(c);
+  const now=performance.now();turn=Math.max(turn+60,now);const at=turn,im=c.querySelector('img');
+  Promise.race([im.decode().catch(()=>{}),new Promise(r=>setTimeout(r,450))]).then(()=>{
+   const delay=Math.max(0,at-performance.now());c.classList.remove('wait');
+   c.animate([{opacity:0},{opacity:1}],{duration:260,delay,fill:'backwards',easing:'ease-out'});
+   c.animate([{transform:'translateY(54px) scale(.82)'},{transform:'none'}],{duration:760,delay,fill:'backwards',easing:'cubic-bezier(.3,1.42,.5,1)'})})}},{rootMargin:'0px 0px -4% 0px'});
+ cards.forEach(c=>seen.observe(c));
 }
 const vt=(f,done)=>{if(!document.startViewTransition||calm){f();done&&done();return}const t=document.startViewTransition(f);t.ready.catch(()=>{});t.finished.catch(()=>{}).then(()=>done&&done())};
 let homeY=0;
@@ -227,20 +250,33 @@ addEventListener('pointermove',e=>{
 });
 
 // просмотр
-const S=$('shot');
-function size(){const w=list[at],s=$('stage'),aw=s.clientWidth-(innerWidth<=700?16:32),ah=s.clientHeight,k=Math.min(aw/w.w,ah/w.h,w.w<1000&&w.h<1000?1.15:1);S.style.width=Math.floor(w.w*k)+'px';S.style.height=Math.floor(w.h*k)+'px'}
+const S=$('shot');let play=null;
+// зум: z=1 картинка целиком, ox/oy сдвиг от центра. Обе половины «до/после» двигаются одинаково
+let bw=1,bh=1,aw=1,ah=1,z=1,ox=0,oy=0,glide=0;
+const real=()=>list[at].w/(bw*devicePixelRatio),zmax=()=>Math.max(5,real()*4);
+function size(){const w=list[at],s=$('stage'),k=Math.min((aw=s.clientWidth-(innerWidth<=700?16:32))/w.w,(ah=s.clientHeight)/w.h,w.w<1000&&w.h<1000?1.15:1);bw=w.w*k;bh=w.h*k;place()}
+function place(){
+ const W=bw*z,H=bh*z,fw=Math.min(aw,W),fh=Math.min(ah,H),mx=(W-fw)/2,my=(H-fh)/2,st=S.style;
+ ox=Math.max(-mx,Math.min(mx,ox));oy=Math.max(-my,Math.min(my,oy));
+ st.width=fw+'px';st.height=fh+'px';st.setProperty('--iw',W+'px');st.setProperty('--ih',H+'px');st.setProperty('--ix',ox-mx+'px');st.setProperty('--iy',oy-my+'px');
+ S.classList.toggle('big',z>1.01);$('zv').textContent=Math.round(z/real()*100)+' %'}
+function zoomAt(n,x=0,y=0){n=Math.max(1,Math.min(zmax(),n));ox=x-(x-ox)*n/z;oy=y-(y-oy)*n/z;z=n;place()}
+function zoomTo(n,x=0,y=0){cancelAnimationFrame(glide);n=Math.max(1,Math.min(zmax(),n));if(calm)return zoomAt(n,x,y);const a=z,t0=performance.now();
+ (function f(t){const k=Math.min(1,Math.max(0,(t-t0)/320)),e=1-(1-k)**3;zoomAt(a*(n/a)**e,x,y);if(k<1)glide=requestAnimationFrame(f)})(t0)}
+const spot=(x,y)=>{const r=$('stage').getBoundingClientRect();return[x-r.left-r.width/2,y-r.top-r.height/2]};
 function setP(p){p=Math.max(0,Math.min(100,p));S.style.setProperty('--p',p+'%');const k=S.querySelector('.knob');if(k)k.setAttribute('aria-valuenow',Math.round(p))}
 function fill(){
  const w=list[at],pair=w.type=='pair',me=w.id;
  S.className=pair?'cmp':'';S.dataset.id=me;
  S.innerHTML=media(w,'thumb')+(pair?`<span class="knob" tabindex="0" role="slider" aria-label="До и после" aria-valuemin="0" aria-valuemax="100"><svg viewBox="0 0 24 24"><path stroke="#5cc4ff" d="m8.5 7-5 5 5 5"/><path stroke="#ff9a50" d="m15.5 7 5 5-5 5"/></svg></span>`:'');
  S.querySelectorAll('img').forEach(i=>i.loading='eager');
- setP(50);size();
+ cancelAnimationFrame(glide);z=1;ox=oy=0;setP(50);size();
  const im=new Image();im.src=`full/${w.id}.webp`;im.decode().then(()=>{if(S.dataset.id==me)S.querySelectorAll('img').forEach(i=>i.src=im.src)}).catch(()=>{});
  for(const d of[1,-1]){const n=list[(at+d+list.length)%list.length];new Image().src=`full/${n.id}.webp`}
- if(w.type=='video')S.onclick=()=>{S.onclick=null;S.innerHTML=w.video?`<video class="one" style="object-fit:contain;background:#000" src="${encodeURI(w.video)}" controls autoplay playsinline></video>`:`<iframe class="one" style="border:0" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(w.youtube)}?autoplay=1&rel=0" allow="autoplay;fullscreen" allowfullscreen></iframe>`;$('bh').textContent=''};else S.onclick=null;
+ play=w.type=='video'?()=>{play=null;S.innerHTML=w.video?`<video class="one" style="object-fit:contain;background:#000" src="${encodeURI(w.video)}" controls autoplay playsinline></video>`:`<iframe class="one" style="border:0" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(w.youtube)}?autoplay=1&rel=0" allow="autoplay;fullscreen" allowfullscreen></iframe>`;$('bh').textContent=''}:null;
+ $('bz').hidden=w.type=='video';$('bh').hidden=w.type!='video';
  $('bt').textContent=cur.n;$('bn').textContent=(at+1)+' из '+list.length;
- $('bh').innerHTML=w.type=='video'?'Нажмите, чтобы включить':pair?'Тяните, чтобы сравнить':'';
+ $('bh').textContent='Нажмите, чтобы включить';
 }
 const card=()=>$('grid').children[at];
 function open(i){
@@ -251,20 +287,45 @@ function shut(){
  S.style.viewTransitionName='shot';const c=card();
  vt(()=>{S.style.viewTransitionName='';$('box').close();c.scrollIntoView({block:'nearest'});c.style.viewTransitionName='shot'},()=>c.style.viewTransitionName='');
 }
-$('box').addEventListener('close',()=>{S.innerHTML='';document.documentElement.style.overflow=''});
+$('box').addEventListener('close',()=>{S.innerHTML='';play=null;fingers.clear();document.documentElement.style.overflow=''});
 $('box').addEventListener('cancel',e=>{e.preventDefault();shut()});
 const step=d=>{at=(at+d+list.length)%list.length;fill();if(!calm)S.animate([{opacity:.2,transform:`translateX(${d*46}px)`,filter:'blur(8px)'},{opacity:1,transform:'none',filter:'none'}],{duration:420,easing:'cubic-bezier(.32,.72,0,1)'})};
 $('grid').addEventListener('click',e=>{const b=e.target.closest('.card');if(b)open(+b.dataset.i)});
 $('bx').onclick=shut;$('bp').onclick=()=>step(-1);$('bf').onclick=()=>step(1);
-$('stage').addEventListener('click',e=>{if(e.target==$('stage'))shut()});
-let drag=null;
-S.addEventListener('pointerdown',e=>{if(e.target.closest('video,iframe'))return;drag=e.clientX;S.setPointerCapture(e.pointerId);if(S.classList.contains('cmp')&&!e.target.closest('.knob'))move(e)});
 const move=e=>{const r=S.getBoundingClientRect();setP((e.clientX-r.left)/r.width*100)};
-S.addEventListener('pointermove',e=>{if(drag!==null&&S.classList.contains('cmp')){S.classList.add('live');move(e)}});
-S.addEventListener('pointerup',e=>{if(drag!==null&&!S.classList.contains('cmp')&&Math.abs(e.clientX-drag)>50)step(e.clientX<drag?1:-1);drag=null;S.classList.remove('live')});
-S.addEventListener('pointercancel',()=>{drag=null;S.classList.remove('live')});
+// жесты: два пальца или колёсико приближают, один палец двигает ползунок, а при зуме саму картинку
+const T=$('stage'),fingers=new Map();let act='',from=null,far=0,gap=0,mid=null,tap=0,tapAt=[0,0];
+const two=()=>{const[a,b]=[...fingers.values()];return{d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,m:spot((a[0]+b[0])/2,(a[1]+b[1])/2)}};
+T.addEventListener('pointerdown',e=>{
+ if(e.target.closest('video,iframe')||e.button>0)return;
+ cancelAnimationFrame(glide);T.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[e.clientX,e.clientY]);
+ if(fingers.size==2&&list[at].type!='video'){act='pinch';({d:gap,m:mid}=two());far=99;return}
+ if(fingers.size>1)return;
+ from=[e.clientX,e.clientY];far=0;act=e.target.closest('.knob')?'knob':e.target==T?'out':z>1.01?'pan':S.classList.contains('cmp')?'knob':'swipe'});
+T.addEventListener('pointermove',e=>{
+ const p=fingers.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];fingers.set(e.pointerId,[e.clientX,e.clientY]);
+ if(act=='pinch'){if(fingers.size<2)return;const n=two();ox+=n.m[0]-mid[0];oy+=n.m[1]-mid[1];zoomAt(z*n.d/gap,...n.m);gap=n.d;mid=n.m;return}
+ far=Math.max(far,Math.hypot(e.clientX-from[0],e.clientY-from[1]));if(far<5)return;
+ if(act=='knob'){S.classList.add('live');move(e)}
+ if(act=='pan'){S.classList.add('pan');ox+=dx;oy+=dy;place()}});
+const lift=e=>{
+ if(!fingers.delete(e.pointerId))return;S.classList.remove('live','pan');
+ if(act=='pinch'){if(fingers.size==1){act='pan';from=[...fingers.values()][0]}else if(z<1.04)zoomTo(1);return}
+ if(e.type=='pointercancel')return;
+ if(act=='swipe'&&Math.abs(e.clientX-from[0])>50)return step(e.clientX<from[0]?1:-1);
+ if(far>=5)return;
+ if(act=='out')return z>1.01?zoomTo(1):shut();
+ if(play)return play();if(list[at].type=='video')return;
+ const now=performance.now(),x=e.clientX,y=e.clientY;
+ if(now-tap<330&&Math.hypot(x-tapAt[0],y-tapAt[1])<30){tap=0;z>1.01?zoomTo(1):zoomTo(Math.max(2.5,real()),...spot(x,y))}else{tap=now;tapAt=[x,y]}};
+T.addEventListener('pointerup',lift);T.addEventListener('pointercancel',lift);
+T.addEventListener('wheel',e=>{if(list[at].type=='video')return;e.preventDefault();cancelAnimationFrame(glide);zoomAt(z*Math.exp(-e.deltaY*(e.deltaMode?33:1)*(e.ctrlKey?.01:.0016)),...spot(e.clientX,e.clientY))},{passive:false});
+$('zi').onclick=()=>zoomTo(z*1.6);$('zo').onclick=()=>zoomTo(z/1.6);
+$('zv').onclick=()=>zoomTo(Math.abs(z-real())<.02||real()<1?(z>1.01?1:2.5):real());
 addEventListener('keydown',e=>{
- if(!$('box').open||!/^Arrow(Left|Right)$/.test(e.key))return;
+ if(!$('box').open)return;
+ if(list[at].type!='video'&&!e.ctrlKey&&!e.metaKey){if(e.key=='+'||e.key=='=')return zoomTo(z*1.6);if(e.key=='-')return zoomTo(z/1.6);if(e.key=='0')return zoomTo(1)}
+ if(!/^Arrow(Left|Right)$/.test(e.key))return;
  const d=e.key=='ArrowRight'?1:-1;e.preventDefault();
  if(e.target.closest?.('.knob'))setP(parseFloat(S.style.getPropertyValue('--p'))+d*4);else step(d);
 });
